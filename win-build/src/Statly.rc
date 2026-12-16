@@ -1,0 +1,25 @@
+#include <windows.h>
+1 ICON "Statly.ico"
+1 RT_MANIFEST "src/Statly.manifest"
+1 VERSIONINFO
+FILEVERSION 1,4,0,0
+PRODUCTVERSION 1,4,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "FileDescription", "Statly for Windows"
+   VALUE "FileVersion", "1.4.0"
+   VALUE "ProductName", "Statly Public"
+   VALUE "ProductVersion", "1.4.0"
+   VALUE "OriginalFilename", "Statly.exe"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x0409, 1200
+ END
+END

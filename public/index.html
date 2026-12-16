@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Statly – Přehled výkonu</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/icons.js"></script>
+    <script defer src="/csv.js"></script>
+    <script type="module" src="/app.js?v=1.4.0"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="#overview"><img src="/mark.svg" alt="" width="34" height="34" />Statly</a>
+        <nav>
+          <a href="#overview"><i data-lucide="layout-dashboard"></i>Přehled</a>
+          <a href="#sources"><i data-lucide="database"></i>Zdroje dat</a>
+          <a href="#history"><i data-lucide="history"></i>Historie</a>
+        </nav>
+        <div class="tools">
+          <button id="mode" data-action="mode"></button><span class="divider"></span
+          ><button aria-label="Nápověda" title="Nápověda" data-action="help" class="icon">
+            <i data-lucide="circle-help"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="main"></main>
+    <dialog id="dialog"></dialog>
+    <div role="status" id="toast"></div>
+  </body>
+</html>

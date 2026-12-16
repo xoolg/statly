@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statly pro Windows 11 · První kroky</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:760px;padding:36px 22px;background:#f4f7fc;color:#132343;font:16px/1.6 "Segoe UI",sans-serif}header{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:700}header span{font-size:14px;color:#516487;font-weight:500;margin-left:auto}main{background:white;border:1px solid #dfe6f5;padding:clamp(20px,5vw,36px);border-radius:18px;margin:26px auto}h1{font-size:28px;line-height:1.2;margin:0 0 18px}h2{font-size:19px;margin:26px 0 5px}p{margin:6px 0 12px;color:#3d5072}strong{color:#152548}a{color:#214fda;text-underline-offset:3px}aside{background:#edf3ff;padding:14px 18px;border-radius:12px;margin:16px 0}code{overflow-wrap:anywhere;font-size:14px}li{margin:6px 0 10px}ol{padding-left:22px}li::marker{font-weight:bold;color:#2457ed}
+</style>
+</head>
+<body>
+<header><img src="public/mark.svg" width="36" alt="">Statly<span>Windows 11 &nbsp;·&nbsp; 1.4.0</span></header>
+<main>
+<h1>První kroky na počítači s Windows</h1>
+<p>Dvakrát klikněte na <strong>Statly Public</strong> na ploše nebo spusťte aplikaci z nabídky Start. Otevře se výchozí prohlížeč na adrese <a href="http://localhost:3210/">http://localhost:3210/</a>. Stejnou ikonou přehled kdykoli znovu otevřete.</p>
+<aside>Na novém počítači nejdřív uvidíte <strong>Ukázková data</strong>. Připojení a soubory se ukládají jen na tomto počítači. Používejte stále stejný profil prohlížeče v běžném okně.</aside>
+<h2>Google Analytics a YouTube</h2>
+<ol>
+<li>V <a href="https://console.cloud.google.com/auth/clients">Google Cloud</a> vyberte svůj projekt a webového klienta OAuth. Zkontrolujte obě adresy pro přesměrování.<br><code>http://localhost:3210/auth/ga</code><br><code>http://localhost:3210/auth/yt</code></li>
+<li>Ve Statly zvolte <strong>Zdroje dat → Google Analytics → Připojit účet</strong>. Zadejte Client ID a Client secret do místní aplikace, stiskněte <strong>Pokračovat</strong> a přihlaste se u Googlu. Vyberte službu GA4.</li>
+<li>Zvlášť připojte <strong>YouTube</strong>. Při přihlášení vyberte účet se správným kanálem. Připojení můžete ověřit na kartě Přehled.</li>
+</ol>
+<h2>TikTok a Libsyn</h2>
+<p>U TikToku zvolte <strong>Nahrát CSV</strong> a původní <strong>Overview.csv</strong> z TikTok Studia. Zkontrolujte rok posledního dne. Pro nový export zvolte <strong>Nahradit CSV</strong>.</p>
+<p>U Libsyn zkopírujte tabulku <strong>Episode Totals · IAB</strong> včetně záhlaví. V přehledu stiskněte <strong>Ctrl + V</strong> a vyberte měsíc se všemi díly.</p>
+<h2>Business Review</h2>
+<p>Chcete-li vyplnit řádky 26 a 27, připojte LinkedIn a Facebook ve <strong>Zdrojích dat</strong> v části <strong>Business Review · sociální sítě</strong>. Přístupové údaje zadávejte jen na vlastním počítači.</p>
+<p>V <strong>Přehledu</strong> otevřete <strong>Business Review CSV</strong>. Zvolte období, přiřaďte jednotlivé weby ke službám GA4 a klikněte na <strong>Zobrazit náhled → Stáhnout CSV</strong>.</p>
+<h2>Ukončení a odinstalace</h2>
+<p>Po zavření karty Statly dál běží. U hodin na hlavním panelu klikněte na šipku nahoru, pravým tlačítkem na ikonu Statly a zvolte <strong>Ukončit Statly</strong>. Při potížích s portem 3210 nejprve ukončete jinou aplikaci, která jej používá.</p>
+<p>Odinstalaci najdete v <strong>Nastavení → Aplikace → Nainstalované aplikace → Statly Public</strong>. Chcete-li odstranit také osobní údaje, nejprve odpojte účty ve Statly, odeberte importy a historii. Šifrovaná připojení zůstávají v <code>%LOCALAPPDATA%&#92;StatlyPublic&#92;Sessions</code>. Historie a importy patří k profilu prohlížeče.</p>
+</main></body></html>

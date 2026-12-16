@@ -1,0 +1,17 @@
+<svg viewBox="0 0 1024 1024" width="1024" height="1024" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="blue" x1="0.28" y1="0" x2="0.7" y2="1">
+ <stop stop-color="#4785ff"/><stop offset=".48" stop-color="#285cff"/><stop offset="1" stop-color="#173ed3"/>
+ </linearGradient>
+ <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+ <stop stop-color="#fff" stop-opacity=".36"/><stop offset=".4" stop-color="white" stop-opacity="0"/>
+ </linearGradient>
+ <filter id="shadow" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="19"/></filter>
+ <path id="tile" d="M512 100H392C275 100 213 114 162 166S100 285 100 393v238q0 173 63 232c49 50 112 61 227 61h244c115 0 178-11 227-61q63-59 63-232V393c0-108-11-175-62-227s-113-66-230-66Z"/>
+ <path id="bars" d="M306 668l46-161m115 161 92-322m69 322 65-230" fill="none" stroke-width="99" stroke-linecap="round"/>
+</defs>
+<use xlink:href="#tile" transform="translate(0 16)" fill="#081129" opacity=".29" filter="url(#shadow)"/>
+<use xlink:href="#tile" fill="url(#blue)" stroke="url(#top)" stroke-width="7"/>
+<use xlink:href="#bars" transform="translate(0 13)" opacity=".34" stroke="#09257c" filter="url(#shadow)"/>
+<use xlink:href="#bars" stroke="white"/>
+</svg>

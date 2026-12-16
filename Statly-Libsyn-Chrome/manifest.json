@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Statly pro Libsyn",
+  "description": "Po kliknutí předá viditelnou denní tabulku stažení IAB z Libsyn do místního Statly.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "externally_connectable": { "matches": ["http://localhost/*"] },
+  "background": { "service_worker": "import.js" },
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Přenést tabulku IAB do Statly", "default_icon":"icon.png" }
+}

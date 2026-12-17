@@ -21,7 +21,7 @@ app.use((req, res, next) => {
   })
   next()
 })
-const pageFiles = ['index.html', 'app.js', 'data.js', 'review.js', 'libsyn.js', 'style.css']
+const pageFiles = ['index.html', 'app.js', 'data.js', 'review.js', 'libsyn.js', 'spotify.js', 'style.css']
 app.get(['/', '/index.html'], (req, res, next) => {
   const missing = pageFiles.filter((file) => !fs.existsSync('public/' + file))
   if (!missing.length) return next()

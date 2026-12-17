@@ -1465,10 +1465,37 @@ dialog p + p,
   flex-wrap: wrap;
 }
 @media (max-width: 550px) {
-  .page-entry .actions, .page-entry .btn {
+  .page-entry .actions,
+  .page-entry .btn {
     width: 100%;
   }
   .page-sources {
     padding: 16px;
   }
+}
+#yt-remove[hidden] {
+  display: none;
+}
+#yt-confirm .actions {
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+#yt-confirm .dates {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+}
+#yt-confirm label {
+  min-width: 0;
+}
+#yt-confirm input {
+  min-width: 0;
+}
+#yt-summary {
+  min-width: 0;
+}
+
+#sp-status {
+  font-weight: 600;
+}
+#br-spotify a {
+  display: inline;
 }

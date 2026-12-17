@@ -1,1 +1,1 @@
-Statly Public 1.4.0
+Statly Public 1.5.0

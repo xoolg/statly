@@ -67,11 +67,17 @@ test('OAuth, account isolation and all analytics requests with simulated provide
           },
         ],
       })
+    if (url.includes('/channels?part=id&mine=true')) return json({ items: [{ id: 'demo-channel' }] })
+    if (
+      url.includes('/v2/reports?') &&
+      new URL(url).searchParams.get('metrics') === 'subscribersGained,subscribersLost'
+    )
+      return json({ rows: [['2026-03-02', 16, 3]] })
     if (url.includes('/channels?part=contentDetails'))
       return json({
         items: [
           {
-            statistics: { subscriberCount: '15000' },
+            id: 'demo-channel',
             contentDetails: { relatedPlaylists: { uploads: 'all' } },
           },
         ],
@@ -138,12 +144,19 @@ test('OAuth, account isolation and all analytics requests with simulated provide
       const report = await (await call('/api/review/yt', range)).json()
       assert.deepEqual(report, {
         classification: 'title',
-        subscribers: 15000,
+        channelId: 'demo-channel',
         warnings: [],
         episodes: 1,
         podcastViews: 90,
         shorts: 0,
       })
+      const balance = await (
+        await call('/api/review/yt', {
+          ...range,
+          subscriberAnchor: { channelId: report.channelId, date: range.start, count: 100 },
+        })
+      ).json()
+      assert.deepEqual(balance, { channelId: report.channelId, date: range.end, count: 113 })
     }
     assert.equal((await (await call('/api/status', null, '')).json())[id].name, undefined)
     assert.ok(!(await (await call('/api/status')).text()).includes('mock-secret'))
@@ -152,7 +165,7 @@ test('OAuth, account isolation and all analytics requests with simulated provide
     assert.equal((await call('/api/disconnect/' + id, {})).status, 200)
     assert.equal((await (await call('/api/status')).json())[id].name, undefined)
   }
-  assert.equal(refresh, 5)
+  assert.equal(refresh, 6)
 })
 
 test('Social connections are independent and tokens stay on the server', async (t) => {

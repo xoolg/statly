@@ -6,7 +6,7 @@ if not (Path('../node_modules/express/package.json')).is_file():
 def put(origin,dest):
  (root/dest).parent.mkdir(parents=True,exist_ok=True)
  shutil.copyfile(origin,root/dest)
-for name in ['server.js','providers.js','package.json','public/app.js','public/index.html','public/mark.svg','public/statly-public.txt','public/data.js','public/review.js','public/style.css','public/libsyn.js']:
+for name in ['server.js','providers.js','package.json','public/app.js','public/index.html','public/mark.svg','public/statly-public.txt','public/data.js','public/review.js','public/style.css','public/libsyn.js','public/spotify.js']:
  put('../'+name,name)
 for name in ['node.exe','LICENSE-Node.txt']:
  put('cache/'+name,name)

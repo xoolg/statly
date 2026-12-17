@@ -364,18 +364,118 @@ async function groupViews(token, start, end, ids) {
   return total
 }
 
+// YouTube rounds channels.statistics.subscriberCount down to three significant
+// digits, even for the channel owner. Start from a confirmed closing balance.
+// Both endpoints are closing dates in Pacific time, so exclude the earlier day.
+async function subscriberBalance(account, end, anchor) {
+  const { date, count, channelId } = anchor
+  const toISO = (ms) => new Date(ms).toISOString().slice(0, 10)
+  const today = youtubeDay.format(new Date())
+  for (const day of [date, end]) {
+    const ms = Date.parse(day)
+    if (
+      typeof day !== 'string' ||
+      !Number.isFinite(ms) ||
+      toISO(ms) !== day ||
+      day < '2000-01-01' ||
+      day >= today
+    )
+      throw Error('Vyberte ukončený den podle pacifického času YouTube.')
+  }
+  if (!Number.isSafeInteger(count) || count < 0 || !channelId || typeof channelId !== 'string')
+    throw Error('Zkontrolujte kanál a výchozí počet odběratelů.')
+  const token = account.token.access
+  const mine = await api(token, 'https://www.googleapis.com/youtube/v3/channels?part=id&mine=true')
+  if (mine.items?.length !== 1 || mine.items[0].id !== channelId)
+    throw Error('Kanál YouTube se změnil. Otevřete nový náhled.')
+  const dayMs = 86400000
+  const first = Math.min(Date.parse(date), Date.parse(end)) + dayMs
+  const last = Math.max(Date.parse(date), Date.parse(end))
+  let delta = 0
+  for (let begin = first; begin <= last; begin += dayMs * 365) {
+    const through = Math.min(begin + 364 * dayMs, last)
+    const rows = await analytics(token, toISO(begin), toISO(through), {
+      metrics: 'subscribersGained,subscribersLost',
+      dimensions: 'day',
+      sort: 'day',
+    })
+    if (!Array.isArray(rows) || rows.length !== (through - begin) / dayMs + 1)
+      throw Error(
+        'YouTube zatím neposkytl všechny dny. Zkuste to později nebo zadejte stav přímo k datu „Do“.',
+      )
+    for (const [i, row] of rows.entries()) {
+      if (
+        !Array.isArray(row) ||
+        row.length !== 3 ||
+        row[0] !== toISO(begin + i * dayMs) ||
+        !row.slice(1).every((n) => Number.isSafeInteger(n) && n >= 0)
+      )
+        throw Error('Neúplné nebo neplatné denní změny odběratelů.')
+      delta += row[1] - row[2]
+      if (!Number.isSafeInteger(delta)) throw Error('Neplatná změna počtu odběratelů.')
+    }
+  }
+  const total = date > end ? count - delta : count + delta
+  if (!Number.isSafeInteger(total) || total < 0) throw Error('Zkontrolujte výchozí počet odběratelů a datum.')
+  return { channelId, date: end, count: total }
+}
+
+// The channel API only supplies a rounded total. Analytics exposes integer
+// events. Their cumulative difference is a reconstruction, not a snapshot.
+async function subscriberEstimate(account, end, channelId) {
+  if (!channelId || typeof channelId !== 'string' || end >= youtubeDay.format(new Date()))
+    throw Error('Vyberte ukončený den podle pacifického času YouTube.')
+  const token = account.token.access
+  const mine = await api(token, 'https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true')
+  if (mine.items?.length !== 1 || mine.items[0].id !== channelId)
+    throw Error('Kanál YouTube se změnil. Otevřete nový náhled.')
+  const created = Date.parse(mine.items[0].snippet?.publishedAt)
+  if (!Number.isFinite(created)) throw Error('Chybí datum založení kanálu.')
+  const first = youtubeDay.format(new Date(created))
+  if (first > end) throw Error('K vybranému datu kanál ještě neexistoval.')
+  const metrics = 'subscribersGained,subscribersLost'
+  const valid = (value) => Number.isSafeInteger(value) && value >= 0
+  // Aggregate queries may silently stop before endDate if YouTube is delayed.
+  const day = await analytics(token, end, end, { metrics, dimensions: 'day' })
+  if (
+    !Array.isArray(day) ||
+    day.length !== 1 ||
+    !Array.isArray(day[0]) ||
+    day[0].length !== 3 ||
+    day[0][0] !== end ||
+    !valid(day[0][1]) ||
+    !valid(day[0][2])
+  )
+    throw Error(
+      'YouTube zatím neposkytl změny odběratelů pro den „Do“. Zkuste to později nebo zadejte stav z YouTube Studia.',
+    )
+  const totals = await analytics(token, first, end, { metrics })
+  if (
+    !Array.isArray(totals) ||
+    totals.length !== 1 ||
+    !Array.isArray(totals[0]) ||
+    totals[0].length !== 2 ||
+    !totals[0].every(valid) ||
+    totals[0][0] < day[0][1] ||
+    totals[0][1] < day[0][2] ||
+    totals[0][0] < totals[0][1]
+  )
+    throw Error('YouTube nevrátil platné součty za historii kanálu.')
+  const [gained, lost] = totals[0]
+  return { channelId, date: end, first, gained, lost, count: gained - lost, source: 'lifetime-net' }
+}
+
 async function reviewChannel(account, start, end, keywords) {
   const token = account.token.access
   const data = await api(
     token,
-    'https://www.googleapis.com/youtube/v3/channels?part=contentDetails,statistics&mine=true',
+    'https://www.googleapis.com/youtube/v3/channels?part=contentDetails,id&mine=true',
   )
   const uploads = data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads
   // Older videos can earn views in the requested period. Only new releases
   // count for B24 and the B32 fallback. publishedVideos deduplicates by ID.
   const result = { classification: 'title', warnings: [] }
-  const subscribers = data.items?.[0]?.statistics?.subscriberCount
-  if (validCount(subscribers)) result.subscribers = Number(subscribers)
+  if (data.items?.length === 1 && data.items[0].id) result.channelId = data.items[0].id
   let videos
   try {
     videos = await publishedVideos(token, uploads, '2000-01-01', end)
@@ -411,6 +511,10 @@ async function reviewChannel(account, start, end, keywords) {
 export async function reviewStats(id, account, start, end, options = {}) {
   if (id === 'li' || id === 'fb') return socialReview(id, account, start, end)
   if (id === 'ga') return reviewProperties(account, start, end, options.properties)
+  if (id === 'yt' && options.estimateChannelId)
+    return subscriberEstimate(account, end, options.estimateChannelId)
+  if (id === 'yt' && options.subscriberAnchor)
+    return subscriberBalance(account, end, options.subscriberAnchor)
   if (id === 'yt') return reviewChannel(account, start, end, options.keywords)
   throw Error('Pro TikTok použijte denní soubor Overview.csv.')
 }

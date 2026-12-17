@@ -7,7 +7,7 @@ app = Path('Statly.app')
 assert (base / 'node_modules/express/package.json').is_file(), 'Run npm ci first'
 assert (app / 'Contents/MacOS/Statly').is_file(), 'Build the launcher first'
 resources = ['public/' + file for file in (
-    'app.js', 'data.js', 'libsyn.js', 'review.js', 'mark.svg', 'style.css',
+    'app.js', 'data.js', 'libsyn.js', 'spotify.js', 'review.js', 'mark.svg', 'style.css',
     'index.html', 'statly-public.txt'
 )]
 with ZipFile('Statly-macOS.zip', 'w', compression=ZIP_DEFLATED) as z:

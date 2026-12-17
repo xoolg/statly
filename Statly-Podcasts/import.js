@@ -36,7 +36,7 @@ function extractTable() {
 const origin = 'http://localhost:3210'
 async function launch(tab) {
   if (!tab.url || !/^https:\/\/([a-z0-9-]+\.)*libsyn\.com\//i.test(tab.url)) {
-    await chrome.tabs.create({ url: origin + '/#libsyn-help' })
+    await chrome.tabs.create({ url: origin })
     return
   }
   const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractTable })

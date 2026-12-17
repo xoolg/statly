@@ -1,3 +1,4 @@
+import { spotifyRow, spotifyId, showUrl } from './spotify.js?v=1.5.0'
 import {
   episodeSummary,
   episodeTable,
@@ -17,7 +18,7 @@ import {
   table,
   toCSV,
   dailyTotal,
-} from './review.js?v=1.4.0'
+} from './review.js?v=1.5.0'
 import {
   names,
   keys,
@@ -31,7 +32,7 @@ import {
   parseCSV,
   stats,
   paragraph,
-} from './data.js'
+} from './data.js?v=1.5.0'
 const $ = (s) => document.querySelector(s),
   main = $('#main'),
   dlg = $('dialog')
@@ -46,6 +47,9 @@ const wrap = (body) => `<svg viewBox="0 0 32 32" aria-hidden="true">${body}</svg
 const note =
   'M20.1 2c.4 4.5 2.9 7.1 7.5 7.4v5.1c-2.8 0-5.3-.9-7.5-2.4v9.1a9 9 0 1 1-10-9v5.3a3.86 3.86 0 1 0 4.77 3.74V2z'
 const logos = {
+  spotify: wrap(
+    '<circle cx="16" cy="16" r="15" fill="#1ed760"/><g fill="none" stroke="#101810" stroke-linecap="round"><path stroke-width="2.8" d="M7 11Q16 8 25 13"/><path stroke-width="2.4" d="M8 16Q16 13 23 18"/><path stroke-width="2" d="M9 21Q16 19 22 23"/></g>',
+  ),
   li: wrap(
     '<rect x="1" y="1" width="30" height="30" rx="4" fill="#0a66c2"/><g fill="white"><circle cx="8.5" cy="8" r="2.5"/><path d="M6.3 12h4.4v14H6.3zM14 12h4v2q1.5-2.5 4.5-2.5 5 0 5 6V26H23v-8q0-3-2.2-3-2.5 0-2.5 3V26H14z"/></g>',
   ),
@@ -99,7 +103,56 @@ if (previous) {
 function rememberRange(rolling = false) {
   save('range', { start, end, rolling: rolling ? days(start, end) : 0 })
 }
-const active = () => keys.filter((k) => connections[k]?.name || files[k])
+const hasLibsynExtension = () => document.documentElement.dataset.statlyLibsyn === '2'
+const autoEpisodes = () => hasLibsynExtension() && read('libsyn-auto', true) === true
+const libsynLink =
+  '<a target="_blank" rel="noopener noreferrer" href="https://five.libsyn.com/show/stats">Otevřít Libsyn</a>'
+async function fetchEpisodes(start, end) {
+  const id = crypto.randomUUID()
+  const response = await new Promise((resolve) => {
+    const finish = (result) => {
+      clearTimeout(timer)
+      document.removeEventListener('statly:libsyn-result', receive)
+      resolve(result)
+    }
+    const receive = (event) => {
+      try {
+        const result = JSON.parse(event.detail)
+        if (result?.id === id) finish(result)
+      } catch {}
+    }
+    const timer = setTimeout(() => finish({ reason: 'timeout' }), 105000)
+    document.addEventListener('statly:libsyn-result', receive)
+    document.dispatchEvent(
+      new CustomEvent('statly:libsyn-query', { detail: JSON.stringify({ id, start, end }) }),
+    )
+  })
+  if (
+    response.start === start &&
+    response.end === end &&
+    [response.count, response.downloads].every((v) => Number.isSafeInteger(v) && v >= 0) &&
+    (response.count || !response.downloads)
+  )
+    return { start, end, count: response.count, downloads: response.downloads }
+  throw Error(
+    {
+      signin: 'Přihlaste se do Libsyn ve stejném profilu Chromu.',
+      missing: 'Zkontrolujte přihlášení a tabulku Episode Totals v Libsyn.',
+      iab: 'U tabulky Episode Totals zkontrolujte označení IAB.',
+      invalid: 'Nepodařilo se ověřit datum nebo sloupec Total v Libsyn.',
+      filter: 'Zrušte filtr v tabulce Episode Totals.',
+      order: 'Seřaďte díly v Libsyn od nejnovějšího.',
+      pagination: 'Nepodařilo se ověřit všechny stránky Libsyn.',
+      taken: 'Nechte záložku Libsyn během načítání na pozadí.',
+      timeout: 'Libsyn neodpovědělo včas. Zkuste to znovu.',
+      closed: 'Záložka Libsyn byla zavřena před načtením.',
+      range: 'Zkontrolujte vybrané období.',
+    }[response.reason] || 'Zkontrolujte oprávnění rozšíření Statly-Podcasts a obnovte Statly.',
+  )
+}
+
+const active = () =>
+  keys.filter((k) => connections[k]?.name || files[k] || (k === 'libsyn' && autoEpisodes()))
 const route = () => (['#sources', '#history'].includes(location.hash) ? location.hash.slice(1) : 'overview')
 async function api(url, body) {
   const res = await fetch(
@@ -174,6 +227,12 @@ async function refresh(report = false, gaOnly = false) {
           !connections.ga.property
         ) {
           if (version === rev) errors.ga = 'Vyberte službu GA4 v nabídce vedle názvu Google Analytics.'
+          return
+        }
+        if (id === 'libsyn' && !demoMode && autoEpisodes()) {
+          if (route() !== 'overview' || location.hash.startsWith('#libsyn-')) return
+          const live = await fetchEpisodes(start, end)
+          if (version === rev) data.libsyn = { kind: 'libsyn', live, rows: [], totals: [] }
           return
         }
         const item = demoMode
@@ -256,6 +315,11 @@ function card(id) {
     if (!picker) return `<button class="panel card" ${attrs}>${title}${body}</button>`
     return `<section class="panel card ga-card">${title}<button class="ga-card-action" ${attrs}>${body}</button></section>`
   }
+  if (id === 'libsyn' && !demoMode && autoEpisodes() && s?.value == null)
+    return shell(
+      `<div class="emptyCard">${busy ? 'Načítám Episode Totals · IAB…' : esc(errors.libsyn || 'Načíst vydané díly z Libsyn.')} ${busy ? '' : '<span class="link">Načíst znovu ' + icon('refresh-cw') + '</span>'}</div>`,
+      busy ? 'disabled' : 'data-action="refresh"',
+    )
   if (id === 'libsyn' && !busy && s?.value == null)
     return shell(
       `<div class="emptyCard">${d ? 'Za toto období chybí údaje.' : 'Vydané díly a jejich stažení IAB.'}<span class="link">Vložit tabulku ${icon('arrow-right')}</span></div>`,
@@ -460,6 +524,215 @@ function dateDialog() {
   )
   setupDates()
 }
+// Store only explicitly confirmed totals. A calculated value never becomes
+// the basis of another calculation and is always rechecked against Analytics.
+function subscriberEditor(root, channelId, end, update, csvCount) {
+  const key = channelId ? 'yt-closing.' + channelId : null
+  const todayPT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Los_Angeles' }).format(new Date())
+  const caption = period(end, end)
+  if (end >= todayPT) {
+    root.innerHTML =
+      '<p class="subtitle">C24 · Den ' +
+      caption +
+      ' ještě v pacifickém čase YouTube neskončil. Stav zůstává prázdný.</p>'
+    return
+  }
+  const balances = key ? read(key, {}) : {}
+  const valid = (n) => Number.isSafeInteger(n) && n >= 0
+  if (!key && valid(csvCount)) balances[end] = csvCount
+  const nearest = () =>
+    Object.keys(balances)
+      .filter((d) => /^\d{4}-\d\d-\d\d$/.test(d) && d < todayPT && valid(balances[d]))
+      .sort(
+        (l, r) => Math.abs(Date.parse(l) - Date.parse(end)) - Math.abs(Date.parse(r) - Date.parse(end)),
+      )[0]
+  root.innerHTML = `<details class="rules" id="yt-balance">
+    <summary>${logo('yt')}<span id="yt-summary"></span></summary>
+    <p id="yt-explain" role="status"></p>
+    <p>Pro přesný stav můžete zadat celkový počet odběratelů na konci dne podle pacifického času YouTube. Nepoužívejte denní přírůstek ani zaokrouhlený veřejný údaj.</p>
+    <p><a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a> → Analytika → Přehled → V reálném čase → Zobrazit aktuální počet. V grafu vyberte ukončený den.</p>
+    ${key ? '<p>Stačí jeden známý stav. Pro ostatní data Statly přičte nebo odečte úplné denní změny z YouTube Analytics. Zadané stavy si zapamatuje tento prohlížeč pro tento kanál.</p>' : '<p>Bez ověřeného připojení ke kanálu můžete zadat jen stav k datu „Do“ pro tento export.</p>'}
+    <form id="yt-confirm">
+      <div class="dates"><label>Datum známého stavu<input id="yt-day" type="date" min="2000-01-01" max="${shift(todayPT, -1)}" value="${end}" required ${key ? '' : 'disabled'}></label>
+      <label>Odběratelé celkem<input id="yt-count" type="text" inputmode="numeric" required autocomplete="off"></label></div>
+      <div class="actions"><button type="button" class="link" id="yt-remove" hidden>Odstranit tento stav</button><button type="submit" class="btn primary">${key ? 'Uložit a použít' : 'Použít pro C24'}</button></div>
+    </form>
+  </details>`
+  const box = root.querySelector('details'),
+    form = root.querySelector('form'),
+    day = root.querySelector('#yt-day'),
+    count = root.querySelector('#yt-count'),
+    message = root.querySelector('#yt-explain'),
+    summary = root.querySelector('#yt-summary'),
+    remove = root.querySelector('#yt-remove'),
+    download = $('#br-save')
+  function refreshInput() {
+    count.value = balances[day.value] ?? ''
+    remove.hidden = !key || !valid(balances[day.value])
+  }
+  function display(value, explanation) {
+    update(value)
+    summary.textContent =
+      'C24 · ' + caption + ' · ' + (value == null ? 'Chybí stav odběratelů' : num(value) + ' odběratelů')
+    message.textContent = explanation
+    box.open = value == null
+  }
+  async function resolve() {
+    const date = nearest()
+    if (!date && !key)
+      return display(
+        null,
+        'Rozhraní API YouTube neposkytuje přesný historický stav. Bez výchozího údaje zůstane C24 prázdné.',
+      )
+    if (date === end)
+      return display(
+        balances[end],
+        !key && csvCount === balances[end]
+          ? 'Stav k datu „Do“ ze sloupce End of day subscribers v CSV.'
+          : 'Použit potvrzený stav přímo k datu „Do“.',
+      )
+    const anchor = date ? { channelId, date, count: balances[date] } : null
+    update(null)
+    summary.textContent = 'C24 · Ověřuji denní změny odběratelů…'
+    message.textContent = ''
+    const controls = [download, $('#br-back'), ...form.elements].filter(Boolean)
+    controls.forEach((el) => {
+      el.disabled = true
+    })
+    try {
+      const query = anchor ? { subscriberAnchor: anchor } : { estimateChannelId: channelId }
+      const result = await api('review/yt', { start: end, end, ...query })
+      if (result.channelId !== channelId || result.date !== end || !valid(result.count))
+        throw Error('Výsledek neodpovídá zvolenému datu nebo kanálu.')
+      if (!anchor) {
+        if (
+          result.source !== 'lifetime-net' ||
+          !valid(result.gained) ||
+          !valid(result.lost) ||
+          result.count !== result.gained - result.lost
+        )
+          throw Error('Chybí údaje pro odhad z YouTube Analytics. Zkontrolujte aktualizaci Statly.')
+        display(
+          result.count,
+          'YouTube Analytics od založení kanálu (' +
+            period(result.first, result.first) +
+            ') do zvoleného dne eviduje ' +
+            num(result.gained) +
+            ' získaných a ' +
+            num(result.lost) +
+            ' ztracených odběratelů. Rozdíl se může kvůli neúplné historii nebo opravám YouTube lišit od Studia. Do CSV se uloží číslo bez zaokrouhlení.',
+        )
+        summary.textContent = 'C24 · ' + caption + ' · odhad z YouTube Analytics · ' + num(result.count)
+        return
+      }
+      const diff = result.count - anchor.count
+      const info =
+        'Výpočet ze stavu ' +
+        num(anchor.count) +
+        ' k ' +
+        period(date, date) +
+        ' a denních změn z YouTube Analytics (' +
+        (diff > 0 ? '+' : '') +
+        num(diff) +
+        ').'
+      display(result.count, info)
+      summary.textContent += ' · výpočet z ' + period(date, date)
+    } catch (e) {
+      display(null, e.message)
+    } finally {
+      controls.forEach((el) => {
+        el.disabled = false
+      })
+    }
+  }
+  function change(value) {
+    const next = { ...balances }
+    if (value == null) delete next[day.value]
+    else next[day.value] = value
+    try {
+      if (key) save(key, next)
+    } catch {
+      message.textContent = 'Stav se nepodařilo uložit v prohlížeči.'
+      return
+    }
+    if (value == null) delete balances[day.value]
+    else balances[day.value] = value
+    day.value = end
+    refreshInput()
+    resolve()
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const raw = count.value.trim()
+    const value = Number(raw.replace(/[\s,]/g, ''))
+    if (!/^(?:\d+|\d{1,3}(?:\s\d{3})+|\d{1,3}(?:,\d{3})+)$/.test(raw) || !valid(value)) {
+      message.textContent = 'Zadejte celý nezáporný počet odběratelů.'
+      return
+    }
+    change(value)
+  }
+  day.onchange = refreshInput
+  remove.onclick = () => change(null)
+  refreshInput()
+  resolve()
+}
+
+function spotifySection(settings) {
+  const url = showUrl(settings.spotifyId)
+  const available = document.documentElement.dataset.statlySpotify === '2'
+  return `<details class="rules" id="br-spotify">
+  <summary>${logo('spotify')}<span>Spotify · B25 a C25 · ${available && url ? 'Automaticky' : 'Nastavení'}</span></summary>
+  <p>B25 · Počet vydaných dílů podle seznamu Libsyn za vybrané období.</p>
+  <p>C25 · Při každém náhledu načte Statly aktuální počet sledujících pro všechna období. Záložku Spotify otevře a zavře na pozadí.</p>
+  <label>Adresa pořadu ve Spotify for Creators<input type="url" autocomplete="off" id="sp-url" value="${esc(url)}" placeholder="https://creators.spotify.com/home/show/…" /></label>
+  <p>Vložte adresu domovské stránky pořadu z <a href="https://creators.spotify.com/" target="_blank" rel="noopener noreferrer">Spotify for Creators</a>. Při náhledu se v tomto prohlížeči uloží pouze ID pořadu. Vymazáním pole načítání vypnete.</p>
+  <p id="sp-status" role="status">${available ? 'Rozšíření je připravené.' : 'Načtěte v Chromu rozšíření Statly-Podcasts a obnovte Statly.'}</p>
+ </details>`
+}
+
+async function refreshSpotify(showId) {
+  if (!showId) return { note: 'V části Spotify zadejte adresu pořadu ze Spotify for Creators.' }
+  if (document.documentElement.dataset.statlySpotify !== '2')
+    return { note: 'V Chromu načtěte rozšíření Statly-Podcasts a obnovte Statly.' }
+  const status = $('#sp-status')
+  const id = crypto.randomUUID()
+  status.textContent = 'Načítám aktuální počet sledujících…'
+  const response = await new Promise((resolve) => {
+    const finish = (data) => {
+      clearTimeout(timer)
+      document.removeEventListener('statly:spotify-result', receive)
+      resolve(data)
+    }
+    const receive = (e) => {
+      try {
+        const response = JSON.parse(e.detail)
+        if (response?.id === id) finish(response)
+      } catch {}
+    }
+    const timer = setTimeout(() => finish({ reason: 'timeout' }), 24000)
+    document.addEventListener('statly:spotify-result', receive)
+    document.dispatchEvent(
+      new CustomEvent('statly:spotify-query', { detail: JSON.stringify({ id, showId }) }),
+    )
+  })
+  if (Number.isSafeInteger(response?.count) && response.count >= 0) {
+    const note = 'Spotify for Creators · načteno ' + new Date().toLocaleTimeString('cs-CZ')
+    status.textContent = num(response.count) + ' sledujících · ' + note
+    return { count: response.count, note }
+  }
+  const note =
+    {
+      signin: 'Přihlaste se do Spotify for Creators ve stejném profilu Chromu a zkuste náhled znovu.',
+      show: 'Spotify otevřelo jiný pořad. Zkontrolujte adresu pořadu a zkuste to znovu.',
+      timeout: 'Spotify neodpovědělo včas. Zkuste náhled znovu.',
+      closed: 'Záložka Spotify byla zavřena před načtením. Zkuste náhled znovu.',
+      extension: 'Zkontrolujte oprávnění rozšíření Statly-Podcasts a obnovte Statly.',
+    }[response?.reason] ||
+    'Nepodařilo se ověřit přesný počet sledujících. Zkontrolujte přihlášení do Spotify.'
+  status.textContent = note
+  return { note }
+}
+
 function reviewDialog() {
   const settings = read('review-settings', {})
   const sourceFiles = demoMode ? {} : files
@@ -482,12 +755,17 @@ function reviewDialog() {
     ytApi || sourceFiles.yt
       ? `<details class="rules">
   <summary>${logo('yt')}YouTube · ${esc(ytApi || sourceFiles.yt.name)}</summary>
-  ${ytApi ? `<label>Výrazy v názvu epizod (oddělte čárkou)<input id="podcast-keywords" maxlength="300" value="${esc(settings.keywords || 'podcast')}"></label><p>B24 · nová videa s některým z těchto výrazů. C24 · odběratelé. B33 · zhlédnutí epizod a stažení IAB z Libsyn. B34 · zhlédnutí všech ostatních videí.</p>` : '<p>B34 vyžaduje sloupec Shorts views. Pro aktuální počet odběratelů v C24 připojte kanál YouTube.</p>'}</details>`
+  ${ytApi ? `<label>Výrazy v názvu epizod (oddělte čárkou)<input id="podcast-keywords" maxlength="300" value="${esc(settings.keywords || 'podcast')}"></label><p>B24 · nová videa s některým z těchto výrazů. C24 · stav k datu „Do“ v pacifickém čase. Bez potvrzeného stavu se použije odhad z YouTube Analytics od založení kanálu. B33 · zhlédnutí epizod a stažení IAB z Libsyn. B34 · zhlédnutí všech ostatních videí.</p>` : '<p>B34 vyžaduje sloupec Shorts views. C24 používá hodnotu End of day subscribers k datu „Do“. Lze ji doplnit i v náhledu.</p>'}</details>`
       : ''
   const podcast = sourceFiles.libsyn
-  const libsyn = podcast
-    ? `<div class="br-source">${logo('libsyn')}<div><strong>Libsyn · IAB</strong><p>${podcast.batches ? 'B32 · počet vydaných dílů. B33 · jejich dosavadní stažení IAB včetně pozdějších stažení a zhlédnutí podcastu na YouTube za období.' : 'B33 · stažení všech epizod a zhlédnutí podcastu na YouTube'}</p><button class="link" id="br-libsyn-dates">Použít poslední import · ${period(podcast.last.start, podcast.last.end)}</button></div></div>`
-    : ''
+  const automatic = !demoMode && autoEpisodes()
+  const libsyn = automatic
+    ? `<details class="rules" id="br-libsyn"><summary>${logo('libsyn')}<span>Libsyn · IAB · Automaticky</span></summary>
+    <p>B25 a B32 · počet dílů vydaných ve zvoleném období. B33 · jejich dosavadní stažení ze sloupce Total včetně pozdějších stažení a zhlédnutí podcastu na YouTube za období.</p>
+    <p>Statly načte Episode Totals u aktivního pořadu na pozadí. ${libsynLink}</p></details>`
+    : podcast
+      ? `<div class="br-source">${logo('libsyn')}<div><strong>Libsyn · IAB</strong><p>${podcast.batches ? 'B32 · počet vydaných dílů. B33 · jejich dosavadní stažení IAB včetně pozdějších stažení a zhlédnutí podcastu na YouTube za období.' : 'B33 · stažení všech epizod a zhlédnutí podcastu na YouTube'}</p><button class="link" id="br-libsyn-dates">Použít poslední import · ${period(podcast.last.start, podcast.last.end)}</button></div></div>`
+      : ''
   const tk = sourceFiles.tk
     ? `<div class="br-source">${logo('tk')}<div><strong>TikTok · ${esc(sourceFiles.tk.name)}</strong><p>B35 · denní zhlédnutí · ${period(sourceFiles.tk.rows[0].date, sourceFiles.tk.rows.at(-1).date)}</p><button id="br-file-dates" class="link">Použít období souboru</button></div></div>`
     : ''
@@ -495,7 +773,7 @@ function reviewDialog() {
     'Business Review · CSV',
     `<section id="br-config">
     ${dateFields(start, end)}
-    <div class="br-settings">${mapping}${yt}${tk}${libsyn}${pageSettings()}</div>
+    <div class="br-settings">${mapping}${yt}${demoMode ? '' : spotifySection(settings)}${tk}${libsyn}${pageSettings()}</div>
     ${demoMode ? '<div class="notice">Ukázková čísla do CSV nevkládáme. Pro vyplnění přidejte vlastní zdroje.</div>' : ''}
     ${!demoMode && connections.tk?.name ? '<p>Pro B35 nahrajte denní Overview.csv. TikTok API uvádí dosavadní zhlédnutí videí podle data vydání.</p>' : ''}
     <p class="subtitle">Chybějící údaje zůstanou prázdné. Nuly označují skutečně naměřené hodnoty.</p>
@@ -508,7 +786,7 @@ function reviewDialog() {
     result = $('#br-result'),
     submit = $('#br-fetch'),
     error = dlg.querySelector('.error')
-  if (podcast)
+  if (podcast && !automatic)
     $('#br-libsyn-dates').onclick = () => {
       $('[data-period=custom]').click()
       $('#start').value = podcast.last.start
@@ -536,6 +814,15 @@ function reviewDialog() {
         throw Error('Stejný zdroj GA4 je přiřazen více řádkům. Vyberte ho pouze jednou.')
 
       if (ytApi) opts.keywords = $('#podcast-keywords').value.trim() || 'podcast'
+      if (!demoMode) {
+        try {
+          opts.spotifyId = spotifyId($('#sp-url').value)
+        } catch (e) {
+          $('#br-spotify').open = true
+          $('#sp-url').focus()
+          throw e
+        }
+      }
       if (!demoMode) save('review-settings', { ...settings, ...opts })
       const warnings = [],
         cells = {}
@@ -546,7 +833,7 @@ function reviewDialog() {
       }
       const pending = config.querySelectorAll('button,input,select')
       pending.forEach((el) => (el.disabled = true))
-      submit.textContent = 'Načítám data…'
+      submit.textContent = automatic ? 'Načítám Libsyn a další zdroje…' : 'Načítám data…'
       const request = async (id, payload) => {
         try {
           return await api('review/' + id, { start: a, end: b, ...payload })
@@ -555,7 +842,14 @@ function reviewDialog() {
           return null
         }
       }
-      const [ga, ytResponse, ...social] = await Promise.all([
+      const [liveEpisodes, spotify, ga, ytResponse, ...social] = await Promise.all([
+        automatic
+          ? fetchEpisodes(a, b).catch((e) => {
+              warnings.push('Libsyn · ' + e.message + ' B25, B32 a B33 zůstávají prázdné.')
+              return null
+            })
+          : null,
+        demoMode ? null : refreshSpotify(opts.spotifyId),
         assignments.length && !gaFile ? request('ga', { properties: assignments }) : null,
         ytApi ? request('yt', { keywords: opts.keywords }) : null,
         ...pageIds.map((id) => (!demoMode && connections[id]?.name ? request(id, {}) : null)),
@@ -607,20 +901,24 @@ function reviewDialog() {
       }
       if (channel) {
         warnings.push(...(channel.warnings || []))
-        if (channel.subscribers != null) fill('C24', channel.subscribers)
-        else warnings.push('C24 · YouTube nevrátil aktuální počet odběratelů.')
         if (channel.shorts != null) fill('B34', channel.shorts)
         if (channel.episodes != null) {
           fill('B24', channel.episodes)
-          fill('B32', channel.episodes)
+          if (!automatic) fill('B32', channel.episodes)
         }
       }
-      const released = episodeSummary(podcast, a, b)
+      const released = automatic ? liveEpisodes : episodeSummary(podcast, a, b)
       if (released) fill('B32', released.count)
-      const downloads = released?.downloads ?? libsynTotal(podcast, a, b)
+      if (spotify) {
+        Object.assign(cells, spotifyRow(released, spotify.count))
+        if (!released && !automatic)
+          warnings.push('B25 · Doplňte v Libsyn seznam Episode Totals za celé období.')
+        if (spotify.count == null) warnings.push('C25 zůstává prázdné. ' + spotify.note.trim())
+      }
+      const downloads = released?.downloads ?? (automatic ? null : libsynTotal(podcast, a, b))
       const combined = combinedViews(downloads, channel?.podcastViews)
       if (combined != null) fill('B33', combined)
-      else if ((podcast || channel?.podcastViews != null) && !legacyYouTube) {
+      else if ((automatic ? released : podcast || channel?.podcastViews != null) && !legacyYouTube) {
         const needed = []
         if (downloads == null) needed.push('úplná data IAB z Libsyn')
         if (channel?.podcastViews == null) needed.push('zhlédnutí podcastu na YouTube')
@@ -631,7 +929,9 @@ function reviewDialog() {
       result.innerHTML = `<div class="between"><strong>${period(a, b)}</strong><button class="link" id="br-back">${icon('pencil')}Upravit</button></div>
        ${downloads != null ? `<div class="notice">${logo('libsyn')}<div><strong>Libsyn · ${released ? num(released.count) + ' ' + episodeWord(released.count) + ' · ' : ''}${num(downloads)} stažení IAB${released ? ' dosud' : ''}</strong>${combined != null ? `<br>B33 · ${num(downloads)} + ${num(channel.podcastViews)} = <strong>${num(combined)}</strong>` : ''}</div></div>` : ''}
        ${channel?.podcastViews != null ? `<div class="notice">${logo('yt')}<div><strong>Podcast · ${num(channel.podcastViews)} zhlédnutí na YouTube</strong>${channel.shorts != null ? '<br>Ostatní videa · ' + num(channel.shorts) + ' zhlédnutí' : ''}</div></div>` : ''}
-       ${cells.C24 != null || cells.C26 != null || cells.C27 != null ? `<p class="subtitle">Sloupec C u sociálních sítí uvádí stav při načtení náhledu.${cells.C24 != null ? ' YouTube zaokrouhluje počet odběratelů dolů na tři platné číslice.' : ''}</p>` : ''}
+       ${spotify && (released || spotify.count != null) ? `<div class="notice" id="sp-result">${logo('spotify')}<div><strong>Spotify${released ? ' · B25 · ' + num(released.count) + ' ' + episodeWord(released.count) + ' podle Libsyn' : ''}</strong>${spotify.count != null ? '<br>C25 · ' + num(spotify.count) + ' sledujících · ' + esc(spotify.note.trim()) : ''}</div></div>` : ''}
+       ${ytApi || sourceFiles.yt ? '<section id="br-subs"></section>' : ''}
+       ${cells.C26 != null || cells.C27 != null ? '<p class="subtitle">C26 a C27 · stav sledujících při načtení náhledu.</p>' : ''}
        ${cells.B27 != null ? '<p class="subtitle">Facebook může omezit historii na přibližně 600 příspěvků za rok.</p>' : ''}
        ${warnings.length ? `<div class="notice warn">${warnings.map(esc).join('<br>')}</div>` : ''}
        <div class="br-info between"><span id="filled"></span><button class="btn primary" id="br-save">${icon('download')}Stáhnout CSV</button></div>
@@ -641,12 +941,29 @@ function reviewDialog() {
         result.hidden = true
         dlg.scrollTop = 0
       }
-      const rows = table(a, b, cells)
-      result.querySelector('#filled').textContent = 'Vyplněno · ' + Object.keys(cells).length
-      result.querySelector('table').innerHTML =
-        `<thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead><tbody>${rows.map((row, i) => `<tr class="${[0, 1, 13, 22, 28, 30, 35].includes(i) ? 'br-section' : ''}"><th>${i + 1}</th>${row.map((v) => (typeof v === 'number' ? `<td class="br-value">${num(v)}</td>` : `<td>${esc(v)}</td>`)).join('')}</tr>`).join('')}</tbody>`
-      result.querySelector('#br-save').onclick = () =>
-        download(toCSV(rows, window.Papa), 'Business Review - DATASET ' + a + ' - ' + b + '.csv', 'text/csv')
+      const renderTable = (value) => {
+        if (value == null) delete cells.C24
+        else fill('C24', value)
+        const rows = table(a, b, cells)
+        result.querySelector('#filled').textContent = 'Vyplněno · ' + Object.keys(cells).length
+        result.querySelector('table').innerHTML =
+          `<thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead><tbody>${rows.map((row, i) => `<tr class="${[0, 1, 13, 22, 28, 30, 35].includes(i) ? 'br-section' : ''}"><th>${i + 1}</th>${row.map((v) => (typeof v === 'number' ? `<td class="br-value">${num(v)}</td>` : `<td>${esc(v)}</td>`)).join('')}</tr>`).join('')}</tbody>`
+        result.querySelector('#br-save').onclick = () =>
+          download(
+            toCSV(rows, window.Papa),
+            'Business Review - DATASET ' + a + ' - ' + b + '.csv',
+            'text/csv',
+          )
+      }
+      renderTable(null)
+      if (ytApi || sourceFiles.yt)
+        subscriberEditor(
+          result.querySelector('#br-subs'),
+          channel?.channelId,
+          b,
+          renderTable,
+          !ytApi && sourceFiles.yt ? dailyTotal(sourceFiles.yt, 'endSubscribers', b, b) : null,
+        )
       activate()
       dlg.scrollTop = 0
     } catch (e) {
@@ -659,13 +976,17 @@ function reviewDialog() {
   }
 }
 function libsynSource(file) {
+  if (autoEpisodes())
+    return `<section class="source panel"><div class="cardtop"><span class="row">${logo('libsyn')}Libsyn</span></div>
+    <span class="tag live">Automaticky · Chrome</span><p>Statly čte Episode Totals · IAB u aktivního pořadu. Při načítání nechte záložku na pozadí.</p>
+    <div class="buttons">${libsynLink}${button('libsyn-toggle', 'Přejít na ruční import', 'clipboard-paste')}</div></section>`
   const daily = file?.rows || []
   const last = file?.last
   return `<section class="source panel"><div class="cardtop"><span class="row">${logo('libsyn')}Libsyn</span></div>
   <span class="tag ${file ? 'live' : ''}">${file ? 'Uložená data' : 'Nepřipojeno'}</span>
   <p>${file ? 'Poslední import<br>' + period(last.start, last.end) : 'Vložte tabulku Episode Totals. Statly spočítá vydané díly a jejich stažení IAB.'}</p>
   ${daily.length ? '<small>Denní údaje · ' + daily.length + ' ' + (daily.length === 1 ? 'den' : daily.length < 5 ? 'dny' : 'dní') + '</small>' : ''}
-  <div class="buttons">${button('libsyn', 'Vložit tabulku', 'clipboard-paste', 'primary')}
+  <div class="buttons">${hasLibsynExtension() ? button('libsyn-toggle', 'Načítat automaticky', 'refresh-cw') : ''}${button('libsyn', 'Vložit tabulku', 'clipboard-paste', 'primary')}
   ${file ? button('remove', 'Odebrat data', 'unlink', 'danger', 'data-id="libsyn"') : '<a class="btn" target="_blank" rel="noopener noreferrer" href="https://five.libsyn.com/">Otevřít Libsyn ' + icon('external-link') + '</a>'}</div></section>`
 }
 function episodeDialog(initial = '') {
@@ -993,8 +1314,8 @@ function help() {
     `<div class="help"><h3>Jak začít</h3><p>Ve Zdrojích dat připojte účet přes vlastní aplikaci Google Cloud nebo TikTok for Developers. Můžete také nahrát CSV bez nastavení API. Údaje z ukázky se s vašimi daty nemíchají.</p>
   <h3>Jak číst výsledky</h3><p>Čáry ukazují denní hodnoty. Procenta porovnávají dvě úplná, stejně dlouhá období. Pokud data chybí nebo je výchozí hodnota nulová, procenta neuvádíme. YouTube může mít několik dní zpoždění.</p>
   <p>TikTok API vrací dosavadní zhlédnutí veřejných videí vydaných ve zvoleném období. Pro denní zhlédnutí všech videí nahrajte přímo Overview.csv z TikTok Studia. Pokud chybí rok, zkontrolujte rok posledního dne v náhledu.</p>
-  <h3>Libsyn</h3><p>Zkopírujte řádky z Episode Totals v režimu IAB. V přehledu stiskněte Ctrl + V (Mac ⌘ V) a klikněte na měsíc, za který jste vložili všechny díly. Sloupec Total zahrnuje všechna stažení těchto dílů i po skončení měsíce. Pro aktualizaci vložte tabulku znovu.</p>
-  <h3>Business Review CSV</h3><p>V přehledu zvolte Business Review CSV a vyberte období. Přiřaďte jednotlivé služby GA4. V nastavení YouTube zadejte výrazy z názvů podcastových epizod. Výchozí výraz je „podcast“. LinkedIn a Facebook připojte ve Zdrojích dat. Počty příspěvků odpovídají vybranému období, počty sledujících jsou aktuální při vytvoření náhledu. Po kontrole zeleně vyznačených hodnot v náhledu stáhněte CSV. Uložení předvoleb a výběr období exportu nemění nastavení hlavního přehledu.</p>
+  <h3>Libsyn</h3><p>V Chromu načtěte rozbalené rozšíření Statly-Podcasts a přihlaste se do Libsyn. Po obnovení Statly načte přehled i náhled CSV data automaticky. Ruční import lze zapnout ve Zdrojích dat. Zkopírujte řádky z Episode Totals v režimu IAB. V přehledu stiskněte Ctrl + V (Mac ⌘ V) a klikněte na měsíc, za který jste vložili všechny díly. Sloupec Total zahrnuje všechna stažení těchto dílů i po skončení měsíce. Pro aktualizaci vložte tabulku znovu.</p>
+  <h3>Business Review CSV</h3><p>V přehledu zvolte Business Review CSV a vyberte období. Přiřaďte jednotlivé služby GA4. V nastavení YouTube zadejte výrazy z názvů podcastových epizod. Výchozí výraz je „podcast“. LinkedIn a Facebook připojte ve Zdrojích dat. B25 přebírá počet dílů z Libsyn. C25 načte ze Spotify for Creators aktuální počet sledujících bez ohledu na období. Při chybě zůstane prázdné. C26 a C27 uvádějí aktuální počty sledujících. C24 používá stav na konci dne „Do“ v pacifickém čase. Statly automaticky odhadne počet odběratelů z přírůstků a úbytků od založení kanálu. Pokud zadáte potvrzený stav, výpočet použije tento stav a denní změny. Výpočty se mohou lišit od údajů po dodatečných opravách YouTube. Přímé zadání pro zvolený den má přednost. Po kontrole zeleně vyznačených hodnot v náhledu stáhněte CSV. Uložení předvoleb a výběr období exportu nemění nastavení hlavního přehledu.</p>
   <h3>Soukromí</h3><p>CSV a historie jsou v prohlížeči. Přihlašovací tokeny jsou na serveru šifrované klíčem z vašeho prohlížeče. Reporty vznikají bez odesílání dat do externí služby AI.</p>
   <a href="/statly.zip" download class="link" id="zip">${icon('download')}Zdrojový kód a český návod</a></div>
   <div class="actions">${button('sources', 'Zdroje dat', 'database', 'primary')}</div>`,
@@ -1132,6 +1453,9 @@ async function act(action, id, target) {
       location.assign(url)
       return
     }
+    case 'libsyn-toggle':
+      save('libsyn-auto', !autoEpisodes())
+      return sync()
     case 'libsyn':
       return episodeDialog()
     case 'libsyn-daily':
@@ -1246,7 +1570,9 @@ document.addEventListener('change', async (e) => {
 })
 window.addEventListener('hashchange', () => {
   dlg.close()
-  render()
+  if (route() === 'overview' && autoEpisodes() && !demoMode && !busy && !data.libsyn && !errors.libsyn)
+    refresh()
+  else render()
   window.scrollTo(0, 0)
 })
 const qs = new URLSearchParams(location.search)

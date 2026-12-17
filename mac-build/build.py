@@ -10,7 +10,7 @@ exe.parent.mkdir(parents=True,exist_ok=True)
 shutil.copyfile('launcher.mjs',res/'launcher.mjs')
 run('python3','makeicon.py')
 (root/'Info.plist').write_bytes(plistlib.dumps(dict(CFBundleName='Statly Public', CFBundleDisplayName='Statly Public',
- CFBundleVersion='140', CFBundleShortVersionString='1.4.0',CFBundleInfoDictionaryVersion='6.0',
+ CFBundleVersion='150', CFBundleShortVersionString='1.5.0',CFBundleInfoDictionaryVersion='6.0',
  CFBundleIdentifier='org.statly.public.launcher',CFBundlePackageType='APPL',CFBundleExecutable='Statly',
  CFBundleIconFile='Statly.icns', CFBundleDevelopmentRegion='cs',LSMinimumSystemVersion='12.0',
  NSHighResolutionCapable=True, NSPrincipalClass='NSApplication', NSAppSleepDisabled=True,

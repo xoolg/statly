@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Statly Public – Spotify + Libsyn",
+  "description": "Pro Statly načte sledující ze Spotify for Creators, počet vydaných dílů a jejich stažení IAB z Libsyn.",
+  "version": "3.1.0",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "http://localhost/*"
+    ]
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "icons": {
+    "128": "icon.png"
+  },
+  "action": {
+    "default_title": "Statly · Otevřít přehled nebo přenést denní tabulku z Libsyn",
+    "default_icon": "icon.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://five.libsyn.com/show/stats*"
+      ],
+      "js": [
+        "episodes.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://creators.spotify.com/home/show/*",
+        "https://creators.spotify.com/pod/login*"
+      ],
+      "js": [
+        "header.js"
+      ]
+    },
+    {
+      "matches": [
+        "http://localhost/*"
+      ],
+      "js": [
+        "local.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

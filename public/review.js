@@ -24,7 +24,7 @@ export const template = [
   ['Projekt A'],
   ['Projekt B'],
   [''],
-  ['SOCIÁLNÍ SÍTĚ', 'PŘÍSPĚVKY ZA OBDOBÍ', 'AKTUÁLNÍ POČET SLEDUJÍCÍCH'],
+  ['SOCIÁLNÍ SÍTĚ', 'PŘÍSPĚVKY ZA OBDOBÍ', 'POČET SLEDUJÍCÍCH'],
   ['YouTube'],
   ['Spotify'],
   ['LinkedIn'],
@@ -84,7 +84,7 @@ export function table(a, b, cells) {
   rows[0][1] = heading(a, b)
   for (const [key, value] of Object.entries(cells)) {
     if (
-      !/^(?:[BC](?:3|4|5|6|9|10|11|13|24|26|27)|B32|B33|B34|B35)$/.test(key) ||
+      !/^(?:[BC](?:3|4|5|6|9|10|11|13|24|25|26|27)|B32|B33|B34|B35)$/.test(key) ||
       !Number.isSafeInteger(value) ||
       value < 0
     )

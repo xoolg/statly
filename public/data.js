@@ -311,7 +311,7 @@ export function stats(id, d, a, b) {
   const n = days(a, b),
     field = metric(id, d)
   if (id === 'libsyn') {
-    const selected = episodeSummary(d, a, b)
+    const selected = d.live?.start === a && d.live.end === b ? d.live : episodeSummary(d, a, b)
     if (selected)
       return {
         field,
@@ -371,7 +371,12 @@ export function paragraph(id, d, a, b, detail = false) {
         : episodes <= 4
           ? 'Vyšly ' + num(episodes) + ' díly'
           : 'Vyšlo ' + num(episodes) + ' dílů'
-    return release + ' s celkovým počtem ' + num(value) + ' stažení IAB k datu importu.'
+    return (
+      release +
+      ' s celkovým počtem ' +
+      num(value) +
+      (d.live ? ' stažení IAB k datu načtení.' : ' stažení IAB k datu importu.')
+    )
   }
   if (id === 'libsyn' && value == null) return 'Pro vybrané období chybí údaje z Libsyn.'
   if (value == null) return 'Pro toto období nejsou dostupná žádná data.'

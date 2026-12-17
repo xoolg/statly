@@ -8,7 +8,7 @@ def guid(part):return str(uuid5(UUID(up),part)).upper()
 def uid(path):return hashlib.sha1(str(path).encode()).hexdigest()[:25]
 def elem(p,t,**kwargs): return E.SubElement(p,t,**kwargs)
 w=E.Element('Wix',xmlns='http://schemas.microsoft.com/wix/2006/wi')
-p=elem(w,'Product',Name='Statly Public',Manufacturer='Statly',Language='1033',Id=guid('version-1.4.0'),Version='1.4.0',UpgradeCode=up)
+p=elem(w,'Product',Name='Statly Public',Manufacturer='Statly',Language='1033',Id=guid('version-1.5.0'),Version='1.5.0',UpgradeCode=up)
 elem(p,'Package',InstallerVersion='500',InstallScope='perUser',Compressed='yes',Description='Statly for Windows 11')
 elem(p,'MajorUpgrade',DowngradeErrorMessage='A newer version of Statly is already installed.')
 elem(p,'Media',Id='1',Cabinet='statly.cab',EmbedCab='yes')

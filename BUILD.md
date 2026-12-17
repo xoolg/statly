@@ -35,3 +35,7 @@ The build generates Objective-C framework stubs, compiles both CPU architectures
 ## Publishing
 
 Check the archive and extracted MSI contents before publishing. Use release assets for the installer and Mac ZIP, and publish SHA-256 checksums. The standalone app has no shared service credentials. Never include a populated data directory in an archive.
+
+## Chrome extension
+
+The public app and the extension use localhost port 3210. From the repository root, run `git archive --format=zip --output=Statly-Podcasts.zip HEAD Statly-Podcasts` to package the committed extension folder. Distribute this ZIP separately alongside the two desktop downloads. The user selects their own Spotify show in Business Review.

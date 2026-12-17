@@ -1,6 +1,6 @@
 {
   "name": "statly",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Statly analytics dashboard and Czech reporting tools",
   "main": "server.js",
   "scripts": {
